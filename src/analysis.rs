@@ -29,7 +29,11 @@ pub struct EndpointStats {
 pub struct EndpointSummary {
     pub name: String,
     pub first_share: f64,
+    pub p10_delay_ms: Option<f64>,
+    pub p25_delay_ms: Option<f64>,
     pub p50_delay_ms: Option<f64>,
+    pub p75_delay_ms: Option<f64>,
+    pub p90_delay_ms: Option<f64>,
     pub p95_delay_ms: Option<f64>,
     pub p99_delay_ms: Option<f64>,
     pub valid_transactions: usize,
@@ -177,14 +181,18 @@ pub fn display_run_summary(summary: &RunSummary) {
     table.load_preset(table_preset());
     table.set_content_arrangement(ContentArrangement::Dynamic);
     table.set_header(vec![
-        "Endpoint", "First %", "P50 ms", "P95 ms", "P99 ms", "Valid Tx", "Firsts", "Backfill",
+        "Endpoint", "First %", "P10 ms", "P25 ms", "P50 ms", "P75 ms", "P90 ms", "P95 ms", "P99 ms", "Valid Tx", "Firsts", "Backfill",
     ]);
 
     for summary in table_rows {
         table.add_row(vec![
             summary.name.clone(),
             format_percent(summary.first_share),
+            format_latency_value(summary.p10_delay_ms),
+            format_latency_value(summary.p25_delay_ms),
             format_latency_value(summary.p50_delay_ms),
+            format_latency_value(summary.p75_delay_ms),
+            format_latency_value(summary.p90_delay_ms),
             format_latency_value(summary.p95_delay_ms),
             format_latency_value(summary.p99_delay_ms),
             summary.valid_transactions.to_string(),
@@ -201,7 +209,11 @@ pub fn build_metrics_report(summary: &RunSummary) -> Value {
     for endpoint in &summary.endpoints {
         let payload = json!({
             "first_detection_rate": endpoint.first_share,
+            "p50_latency_ms": endpoint.p10_delay_ms,
+            "p50_latency_ms": endpoint.p25_delay_ms,
             "p50_latency_ms": endpoint.p50_delay_ms,
+            "p50_latency_ms": endpoint.p75_delay_ms,
+            "p50_latency_ms": endpoint.p90_delay_ms,
             "p95_latency_ms": endpoint.p95_delay_ms,
             "p99_latency_ms": endpoint.p99_delay_ms,
             "observations": endpoint.valid_transactions,
@@ -245,7 +257,11 @@ fn build_summary(
     if !stats.delays_ms.is_empty() {
         let mut sorted = stats.delays_ms.clone();
         sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        summary.p10_delay_ms = Some(percentile(&sorted, 0.1));
+        summary.p25_delay_ms = Some(percentile(&sorted, 0.25));
         summary.p50_delay_ms = Some(percentile(&sorted, 0.5));
+        summary.p75_delay_ms = Some(percentile(&sorted, 0.75));
+        summary.p90_delay_ms = Some(percentile(&sorted, 0.9));
         summary.p95_delay_ms = Some(percentile(&sorted, 0.95));
         summary.p99_delay_ms = Some(percentile(&sorted, 0.99));
     }
